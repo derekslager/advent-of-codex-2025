@@ -41,7 +41,11 @@ def run_day(day: int, repeats: int) -> tuple[float, float]:
 
 def main() -> int:
     args = parse_args()
-    days = [args.day] if args.day else [1]
+    if args.day:
+        days = [args.day]
+    else:
+        day_files = sorted((Path(__file__).resolve().parent / "src" / "aoc2025" / "days").glob("day*.py"))
+        days = [int(path.stem[3:]) for path in day_files if path.stem[3:].isdigit()]
 
     print("day  part1_ms  part2_ms")
     for day in days:
