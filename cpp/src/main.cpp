@@ -1,4 +1,5 @@
 #include "aoc/days/day1.hpp"
+#include "aoc/days/day2.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -8,6 +9,8 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
+#include <utility>
 
 namespace {
 
@@ -83,13 +86,46 @@ std::string read_file(const std::filesystem::path& path) {
 }
 
 template <typename Solver>
-std::pair<std::uint64_t, std::chrono::microseconds> timed_run(const Solver& solver, std::string_view input) {
+auto timed_run(const Solver& solver, std::string_view input) {
+    using Result = decltype(solver(input));
     const auto start = std::chrono::steady_clock::now();
-    const std::uint64_t answer = solver(input);
+    const Result answer = solver(input);
     const auto duration = std::chrono::duration_cast<std::chrono::microseconds>(
         std::chrono::steady_clock::now() - start
     );
-    return {answer, duration};
+    return std::pair<Result, std::chrono::microseconds>{answer, duration};
+}
+
+std::string to_string_u128(unsigned __int128 value) {
+    if (value == 0) {
+        return "0";
+    }
+
+    std::string digits;
+    while (value > 0) {
+        const auto digit = static_cast<unsigned>(value % 10);
+        digits.push_back(static_cast<char>('0' + digit));
+        value /= 10;
+    }
+    std::reverse(digits.begin(), digits.end());
+    return digits;
+}
+
+std::string format_answer(unsigned __int128 value) {
+    return to_string_u128(value);
+}
+
+std::string format_answer(__int128 value) {
+    if (value < 0) {
+        return "-" + to_string_u128(static_cast<unsigned __int128>(-value));
+    }
+    return to_string_u128(static_cast<unsigned __int128>(value));
+}
+
+template <typename T>
+std::string format_answer(T value) {
+    static_assert(std::is_integral_v<T>, "solver return type must be integral");
+    return std::to_string(value);
 }
 
 }  // namespace
@@ -103,8 +139,15 @@ int main(int argc, char** argv) {
             case 1: {
                 const auto [part1, dur1] = timed_run(aoc::day1::solve_part1, input);
                 const auto [part2, dur2] = timed_run(aoc::day1::solve_part2, input);
-                std::cout << "Part 1: " << part1 << " (" << dur1.count() << "us)\n";
-                std::cout << "Part 2: " << part2 << " (" << dur2.count() << "us)\n";
+                std::cout << "Part 1: " << format_answer(part1) << " (" << dur1.count() << "us)\n";
+                std::cout << "Part 2: " << format_answer(part2) << " (" << dur2.count() << "us)\n";
+                break;
+            }
+            case 2: {
+                const auto [part1, dur1] = timed_run(aoc::day2::solve_part1, input);
+                const auto [part2, dur2] = timed_run(aoc::day2::solve_part2, input);
+                std::cout << "Part 1: " << format_answer(part1) << " (" << dur1.count() << "us)\n";
+                std::cout << "Part 2: " << format_answer(part2) << " (" << dur2.count() << "us)\n";
                 break;
             }
             default:
