@@ -1,5 +1,4 @@
 {:paths ["src" "test"]
  :deps {org.clojure/clojure {:mvn/version "1.11.1"}}
  :aliases
- {:test {:exec-fn clojure.test/run-tests
-         :exec-args {:nses [aoc2025.day01-test]}}}}
+ {:test {:main-opts ["-m" "aoc2025.runner"]}}}
