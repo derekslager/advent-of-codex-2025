@@ -1,0 +1,11 @@
+{
+  "name": "aoc-2025-javascript",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test",
+    "run": "node run.js",
+    "bench": "node bench.js"
+  }
+}
