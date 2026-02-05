@@ -167,6 +167,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("Part 1: {part1} ({dur1:?})");
             println!("Part 2: {part2} ({dur2:?})");
         }
+        10 => {
+            let start = Instant::now();
+            let part1 = days::day10::solve_part1(&input);
+            let dur1 = start.elapsed();
+
+            let start = Instant::now();
+            let part2 = days::day10::solve_part2(&input);
+            let dur2 = start.elapsed();
+
+            println!("Part 1: {part1} ({dur1:?})");
+            println!("Part 2: {part2} ({dur2:?})");
+        }
         _ => return Err(format!("day {} not implemented yet", args.day).into()),
     }
 
