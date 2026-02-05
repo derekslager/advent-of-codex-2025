@@ -1,6 +1,7 @@
 #include "aoc/days/day1.hpp"
 #include "aoc/days/day2.hpp"
 #include "aoc/days/day3.hpp"
+#include "aoc/days/day4.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -154,6 +155,13 @@ int main(int argc, char** argv) {
             case 3: {
                 const auto [part1, dur1] = timed_run(aoc::day3::solve_part1, input);
                 const auto [part2, dur2] = timed_run(aoc::day3::solve_part2, input);
+                std::cout << "Part 1: " << format_answer(part1) << " (" << dur1.count() << "us)\n";
+                std::cout << "Part 2: " << format_answer(part2) << " (" << dur2.count() << "us)\n";
+                break;
+            }
+            case 4: {
+                const auto [part1, dur1] = timed_run(aoc::day4::solve_part1, input);
+                const auto [part2, dur2] = timed_run(aoc::day4::solve_part2, input);
                 std::cout << "Part 1: " << format_answer(part1) << " (" << dur1.count() << "us)\n";
                 std::cout << "Part 2: " << format_answer(part2) << " (" << dur2.count() << "us)\n";
                 break;
