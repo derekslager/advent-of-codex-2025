@@ -1,6 +1,0 @@
-/Users/derek/dev/derekslager/advent-of-codex-2025/cpp/build/CMakeFiles/aoc2025_lib.dir
-/Users/derek/dev/derekslager/advent-of-codex-2025/cpp/build/CMakeFiles/aoc2025.dir
-/Users/derek/dev/derekslager/advent-of-codex-2025/cpp/build/CMakeFiles/aoc2025_tests.dir
-/Users/derek/dev/derekslager/advent-of-codex-2025/cpp/build/CMakeFiles/test.dir
-/Users/derek/dev/derekslager/advent-of-codex-2025/cpp/build/CMakeFiles/edit_cache.dir
-/Users/derek/dev/derekslager/advent-of-codex-2025/cpp/build/CMakeFiles/rebuild_cache.dir

@@ -1,2 +1,0 @@
-/usr/bin/ar qc libaoc2025_lib.a CMakeFiles/aoc2025_lib.dir/src/days/day1.cpp.o
-/usr/bin/ranlib libaoc2025_lib.a
