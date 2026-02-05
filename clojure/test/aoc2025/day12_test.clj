@@ -1,5 +1,6 @@
 (ns aoc2025.day12-test
   (:require [clojure.test :refer :all]
+            [clojure.java.io :as io]
             [aoc2025.day12 :as day12]))
 
 (def sample-input
@@ -34,3 +35,10 @@
 (deftest example-part1
   (let [data (day12/parse-input sample-input)]
     (is (= 2 (day12/part1 data)))))
+
+(deftest full-input
+  (let [data (day12/parse-input (slurp (io/file "../resources/day12-input.txt")))
+        p1 (day12/part1 data)
+        n (count (:regions data))]
+    (is (integer? p1))
+    (is (<= 0 p1 n))))

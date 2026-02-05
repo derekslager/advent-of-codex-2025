@@ -56,16 +56,22 @@
                       best)]
           (recur (inc s) best'))))))
 
+(defn abs-int [x]
+  (if (neg? x) (- x) x))
+
 (defn gcd [a b]
-  (loop [a (long (Math/abs a)) b (long (Math/abs b))]
+  (loop [a (abs-int a) b (abs-int b)]
     (if (zero? b) a (recur b (mod a b)))))
 
 (defn lcm [a b]
   (if (zero? a) b
-      (long (/ (* a b) (gcd a b)))))
+      (/ (* a b) (gcd a b))))
 
 (defn denom [x]
   (if (ratio? x) (denominator x) 1))
+
+(defn num-val [x]
+  (if (ratio? x) (numerator x) x))
 
 (defn rref [mat rows cols]
   (loop [r 0 c 0 mat mat pivots []]
@@ -99,9 +105,9 @@
   (mapv (fn [row]
           (let [const (get-in mat [row (dec (count (mat row)))])
                 coeffs (mapv #(get-in mat [row %]) free-cols)
-                den (reduce lcm 1 (map denom (cons const coeffs)))
-                const-num (long (* const den))
-                coeff-nums (mapv #(long (* % den)) coeffs)]
+                den (reduce lcm 1N (map denom (cons const coeffs)))
+                const-num (num-val (* const den))
+                coeff-nums (mapv #(num-val (* % den)) coeffs)]
             {:den den :const const-num :coeffs coeff-nums}))
         (range (count pivots))))
 

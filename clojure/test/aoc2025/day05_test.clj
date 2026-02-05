@@ -1,5 +1,6 @@
 (ns aoc2025.day05-test
   (:require [clojure.test :refer :all]
+            [clojure.java.io :as io]
             [aoc2025.day05 :as day05]))
 
 (def sample-input
@@ -22,3 +23,11 @@
 (deftest example-part2
   (let [{:keys [ranges]} (day05/parse-input sample-input)]
     (is (= 14 (day05/part2 ranges)))))
+
+(deftest full-input
+  (let [{:keys [ranges ids]} (day05/parse-input (slurp (io/file "../resources/day5-input.txt")))
+        p1 (day05/part1 ranges ids)
+        p2 (day05/part2 ranges)]
+    (is (integer? p1))
+    (is (integer? p2))
+    (is (<= 0 p1 p2))))

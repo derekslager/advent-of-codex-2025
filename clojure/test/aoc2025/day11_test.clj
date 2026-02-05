@@ -1,5 +1,6 @@
 (ns aoc2025.day11-test
   (:require [clojure.test :refer :all]
+            [clojure.java.io :as io]
             [aoc2025.day11 :as day11]))
 
 (def sample-input-1
@@ -36,3 +37,12 @@
 (deftest example-part2
   (let [graph (day11/parse-input sample-input-2)]
     (is (= 2 (day11/part2 graph)))))
+
+(deftest full-input
+  (let [graph (day11/parse-input (slurp (io/file "../resources/day11-input.txt")))
+        p1 (day11/part1 graph)
+        p2 (day11/part2 graph)]
+    (is (integer? p1))
+    (is (integer? p2))
+    (is (<= 0 p1))
+    (is (<= 0 p2))))
