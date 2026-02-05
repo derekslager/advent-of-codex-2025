@@ -8,6 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(aoc2025_lib
     src/days/day1.cpp
     src/days/day2.cpp
+    src/days/day3.cpp
 )
 
 target_include_directories(aoc2025_lib PUBLIC include)
@@ -27,6 +28,10 @@ target_link_libraries(aoc2025_tests PRIVATE aoc2025_lib)
 add_executable(aoc2025_day2_tests tests/day2_tests.cpp)
 target_link_libraries(aoc2025_day2_tests PRIVATE aoc2025_lib)
 
+add_executable(aoc2025_day3_tests tests/day3_tests.cpp)
+target_link_libraries(aoc2025_day3_tests PRIVATE aoc2025_lib)
+
 enable_testing()
 add_test(NAME day1_tests COMMAND aoc2025_tests)
 add_test(NAME day2_tests COMMAND aoc2025_day2_tests)
+add_test(NAME day3_tests COMMAND aoc2025_day3_tests)
