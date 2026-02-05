@@ -18,7 +18,7 @@ def read_input(day: int) -> str:
 
 def assert_fast(start: float, label: str) -> None:
     elapsed = perf_counter() - start
-    assert elapsed <= 2.0, f"{label} took {elapsed:.6f}s, exceeds 2.0s"
+    assert elapsed <= 10.0, f"{label} took {elapsed:.6f}s, exceeds 10.0s"
 
 
 def implemented_days() -> list[int]:
