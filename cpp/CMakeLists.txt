@@ -16,6 +16,7 @@ add_library(aoc2025_lib
     src/days/day8.cpp
     src/days/day9.cpp
     src/days/day10.cpp
+    src/days/day11.cpp
 )
 
 target_include_directories(aoc2025_lib PUBLIC include)
@@ -59,6 +60,9 @@ target_link_libraries(aoc2025_day9_tests PRIVATE aoc2025_lib)
 add_executable(aoc2025_day10_tests tests/day10_tests.cpp)
 target_link_libraries(aoc2025_day10_tests PRIVATE aoc2025_lib)
 
+add_executable(aoc2025_day11_tests tests/day11_tests.cpp)
+target_link_libraries(aoc2025_day11_tests PRIVATE aoc2025_lib)
+
 enable_testing()
 add_test(NAME day1_tests COMMAND aoc2025_tests)
 add_test(NAME day2_tests COMMAND aoc2025_day2_tests)
@@ -70,3 +74,4 @@ add_test(NAME day7_tests COMMAND aoc2025_day7_tests)
 add_test(NAME day8_tests COMMAND aoc2025_day8_tests)
 add_test(NAME day9_tests COMMAND aoc2025_day9_tests)
 add_test(NAME day10_tests COMMAND aoc2025_day10_tests)
+add_test(NAME day11_tests COMMAND aoc2025_day11_tests)
