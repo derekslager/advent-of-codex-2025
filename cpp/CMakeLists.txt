@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.20)
+project(advent_of_codex_cpp LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_library(aoc2025_lib
+    src/days/day1.cpp
+)
+
+target_include_directories(aoc2025_lib PUBLIC include)
+
+target_compile_options(aoc2025_lib PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+)
+
+add_executable(aoc2025 src/main.cpp)
+target_link_libraries(aoc2025 PRIVATE aoc2025_lib)
+
+add_executable(aoc2025_tests tests/day1_tests.cpp)
+target_link_libraries(aoc2025_tests PRIVATE aoc2025_lib)
+
+enable_testing()
+add_test(NAME day1_tests COMMAND aoc2025_tests)

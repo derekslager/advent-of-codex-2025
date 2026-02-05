@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG -Wl,-search_paths_first -Wl,-headerpad_max_install_names CMakeFiles/aoc2025_tests.dir/tests/day1_tests.cpp.o -o aoc2025_tests  libaoc2025_lib.a
