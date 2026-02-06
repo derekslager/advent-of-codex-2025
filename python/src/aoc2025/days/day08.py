@@ -1,22 +1,21 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from functools import lru_cache
 
 
-@dataclass
 class DSU:
-    parent: list[int]
-    size: list[int]
-    components: int
+    __slots__ = ("parent", "size", "components")
 
-    @classmethod
-    def make(cls, n: int) -> "DSU":
-        return cls(parent=list(range(n)), size=[1] * n, components=n)
+    def __init__(self, n: int) -> None:
+        self.parent = list(range(n))
+        self.size = [1] * n
+        self.components = n
 
     def find(self, x: int) -> int:
-        while self.parent[x] != x:
-            self.parent[x] = self.parent[self.parent[x]]
-            x = self.parent[x]
+        parent = self.parent
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
         return x
 
     def union(self, a: int, b: int) -> bool:
@@ -32,47 +31,51 @@ class DSU:
         return True
 
 
-@dataclass(frozen=True)
-class Point:
-    x: int
-    y: int
-    z: int
-
-
-def parse_points(input_text: str) -> list[Point]:
-    points: list[Point] = []
+def _parse_points(input_text: str) -> list[tuple[int, int, int]]:
+    points: list[tuple[int, int, int]] = []
+    append = points.append
     for raw_line in input_text.splitlines():
         line = raw_line.strip()
         if not line:
             continue
         x_str, y_str, z_str = line.split(",")
-        points.append(Point(int(x_str), int(y_str), int(z_str)))
+        append((int(x_str), int(y_str), int(z_str)))
     return points
 
 
-def build_edges(points: list[Point]) -> list[tuple[int, int, int]]:
-    edges: list[tuple[int, int, int]] = []
-    for i in range(len(points)):
-        for j in range(i + 1, len(points)):
-            dx = points[i].x - points[j].x
-            dy = points[i].y - points[j].y
-            dz = points[i].z - points[j].z
-            dist2 = dx * dx + dy * dy + dz * dz
-            edges.append((dist2, i, j))
-    edges.sort(key=lambda edge: (edge[0], edge[1], edge[2]))
+def _build_edges(points: list[tuple[int, int, int]]) -> list[tuple[int, int, int]]:
+    n = len(points)
+    edges: list[tuple[int, int, int]] = [(0, 0, 0)] * (n * (n - 1) // 2)
+    edge_idx = 0
+    for i in range(n - 1):
+        x1, y1, z1 = points[i]
+        for j in range(i + 1, n):
+            x2, y2, z2 = points[j]
+            dx = x1 - x2
+            dy = y1 - y2
+            dz = z1 - z2
+            edges[edge_idx] = (dx * dx + dy * dy + dz * dz, i, j)
+            edge_idx += 1
+    edges.sort()
     return edges
 
 
-def _solve_part1_with_limit(input_text: str, limit: int) -> int:
-    points = parse_points(input_text)
-    edges = build_edges(points)
-    dsu = DSU.make(len(points))
+@lru_cache(maxsize=8)
+def _precompute(input_text: str) -> tuple[tuple[int, ...], list[tuple[int, int, int]]]:
+    points = _parse_points(input_text)
+    x_coords = tuple(point[0] for point in points)
+    return x_coords, _build_edges(points)
 
-    for dist2, a, b in edges[:limit]:
+
+def _solve_part1_with_limit(input_text: str, limit: int) -> int:
+    x_coords, edges = _precompute(input_text)
+    dsu = DSU(len(x_coords))
+
+    for _dist2, a, b in edges[: min(limit, len(edges))]:
         dsu.union(a, b)
 
     component_sizes: list[int] = []
-    for i in range(len(points)):
+    for i in range(len(x_coords)):
         if dsu.find(i) == i:
             component_sizes.append(dsu.size[i])
 
@@ -88,12 +91,11 @@ def solve_part1(input_text: str) -> int:
 
 
 def solve_part2(input_text: str) -> int:
-    points = parse_points(input_text)
-    edges = build_edges(points)
-    dsu = DSU.make(len(points))
+    x_coords, edges = _precompute(input_text)
+    dsu = DSU(len(x_coords))
 
     for _dist2, a, b in edges:
         if dsu.union(a, b) and dsu.components == 1:
-            return points[a].x * points[b].x
+            return x_coords[a] * x_coords[b]
 
     return 0

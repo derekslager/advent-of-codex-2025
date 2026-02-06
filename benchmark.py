@@ -9,9 +9,11 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
+from typing import TextIO
 from typing import Callable, Iterable
 
 ROOT = pathlib.Path(__file__).resolve().parent
+CLOJURE_BENCH_CLASSPATH: str | None = None
 
 
 @dataclass(frozen=True)
@@ -162,6 +164,128 @@ def prepare_noop(_cwd: pathlib.Path) -> tuple[bool, str | None]:
     return True, None
 
 
+def prepare_clojure(cwd: pathlib.Path) -> tuple[bool, str | None]:
+    global CLOJURE_BENCH_CLASSPATH
+
+    rc, out, err, _ms = run_subprocess(["clojure", "-Spath"], cwd)
+    if rc != 0:
+        return False, (err.strip() or "clojure -Spath failed")
+
+    classpath = out.strip()
+    if not classpath:
+        return False, "clojure -Spath returned empty classpath"
+
+    CLOJURE_BENCH_CLASSPATH = classpath
+    return True, None
+
+
+def clojure_run_cmd(day: int) -> list[str]:
+    if CLOJURE_BENCH_CLASSPATH:
+        return [
+            "java",
+            "-cp",
+            CLOJURE_BENCH_CLASSPATH,
+            "clojure.main",
+            "-m",
+            f"aoc2025.day{day:02d}",
+            f"../resources/day{day}-input.txt",
+        ]
+    return ["clojure", "-M", "-m", f"aoc2025.day{day:02d}", f"../resources/day{day}-input.txt"]
+
+
+def _safe_close(handle: TextIO | None) -> None:
+    if handle is None:
+        return
+    try:
+        handle.close()
+    except Exception:
+        pass
+
+
+def run_clojure_persistent(
+    spec: LanguageSpec,
+    days: list[int],
+    repeats: int,
+) -> tuple[list[DayRuntime], str | None]:
+    if not CLOJURE_BENCH_CLASSPATH:
+        return [], "clojure classpath not prepared"
+
+    cmd = [
+        "java",
+        "-cp",
+        CLOJURE_BENCH_CLASSPATH,
+        "clojure.main",
+        "-m",
+        "aoc2025.bench-worker",
+    ]
+
+    proc = subprocess.Popen(
+        cmd,
+        cwd=str(spec.root),
+        text=True,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        bufsize=1,
+    )
+
+    assert proc.stdout is not None
+    assert proc.stdin is not None
+    assert proc.stderr is not None
+
+    try:
+        ready = proc.stdout.readline().strip()
+        if ready != "READY":
+            err = proc.stderr.read().strip()
+            proc.kill()
+            return [], (err or f"bench worker failed to start (got {ready!r})")
+
+        results: list[DayRuntime] = []
+        for idx, day in enumerate(days, start=1):
+            log_progress(f"{spec.name}: benchmarking day {day} ({idx}/{len(days)})")
+            times: list[float] = []
+            error: str | None = None
+
+            for _ in range(repeats):
+                start = time.perf_counter()
+                proc.stdin.write(f"{day}\n")
+                proc.stdin.flush()
+
+                response = proc.stdout.readline()
+                elapsed_ms = (time.perf_counter() - start) * 1000
+                if response == "":
+                    stderr_tail = proc.stderr.read().strip()
+                    error = stderr_tail or "bench worker exited unexpectedly"
+                    break
+
+                line = response.strip()
+                if line != "OK":
+                    error = line[4:] if line.startswith("ERR ") else f"invalid worker response: {line}"
+                    break
+
+                times.append(elapsed_ms)
+
+            if error is not None:
+                log_progress(f"{spec.name}: day {day} failed ({error})")
+                results.append(DayRuntime(day=day, runs_ms=[], error=error))
+            else:
+                log_progress(f"{spec.name}: day {day} done (mean {statistics.mean(times):.3f} ms)")
+                results.append(DayRuntime(day=day, runs_ms=times))
+
+        proc.stdin.write("QUIT\n")
+        proc.stdin.flush()
+        _ = proc.stdout.readline()
+        proc.wait(timeout=5)
+        return results, None
+    except Exception as exc:
+        proc.kill()
+        return [], f"clojure bench worker error: {exc}"
+    finally:
+        _safe_close(proc.stdin)
+        _safe_close(proc.stdout)
+        _safe_close(proc.stderr)
+
+
 def run_language(spec: LanguageSpec, days: Iterable[int], repeats: int) -> tuple[list[DayRuntime], str | None]:
     days = list(days)
     log_progress(f"{spec.name}: preparing runtime")
@@ -169,6 +293,11 @@ def run_language(spec: LanguageSpec, days: Iterable[int], repeats: int) -> tuple
     if not ok:
         log_progress(f"{spec.name}: preparation failed ({prep_error})")
         return [], prep_error
+
+    if spec.name == "clojure":
+        runtimes, error = run_clojure_persistent(spec, days, repeats)
+        log_progress(f"{spec.name}: benchmarking complete")
+        return runtimes, error
 
     results: list[DayRuntime] = []
     for idx, day in enumerate(days, start=1):
@@ -333,8 +462,8 @@ def build_specs() -> dict[str, LanguageSpec]:
             root=ROOT / "clojure",
             source_glob="src/aoc2025/day*.clj",
             day_parser=parse_clojure_day,
-            prepare=prepare_noop,
-            run_cmd=lambda day: ["clojure", "-M", "-m", f"aoc2025.day{day:02d}", f"../resources/day{day}-input.txt"],
+            prepare=prepare_clojure,
+            run_cmd=clojure_run_cmd,
         ),
     }
 

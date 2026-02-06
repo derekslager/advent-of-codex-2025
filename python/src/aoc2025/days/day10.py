@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import gcd
+from math import gcd, lcm
 
 
 @dataclass(frozen=True)
@@ -156,16 +156,23 @@ def min_presses_jolts(buttons: list[list[int]], targets: list[int]) -> int:
 
     free_cols = [col for col in range(cols) if not is_pivot[col]]
 
-    pivot_exprs: list[tuple[int, Frac, list[tuple[int, Frac]]]] = []
+    pivot_exprs: list[tuple[int, int, list[tuple[int, int]]]] = []
     for r, pcol in enumerate(pivot_cols):
         if pcol is None:
             continue
-        coeffs: list[tuple[int, Frac]] = []
+        den = b[r].den
+        coeffs_frac: list[tuple[int, Frac]] = []
         for free_idx, free_col in enumerate(free_cols):
             coeff = matrix[r][free_col]
             if not coeff.is_zero():
-                coeffs.append((free_idx, coeff))
-        pivot_exprs.append((pcol, b[r], coeffs))
+                den = lcm(den, coeff.den)
+                coeffs_frac.append((free_idx, coeff))
+
+        base_num = b[r].num * (den // b[r].den)
+        coeffs: list[tuple[int, int]] = []
+        for free_idx, coeff in coeffs_frac:
+            coeffs.append((free_idx, coeff.num * (den // coeff.den)))
+        pivot_exprs.append((base_num, den, coeffs))
 
     bounds = [0] * cols
     sum_targets = sum(targets)
@@ -183,15 +190,15 @@ def min_presses_jolts(buttons: list[list[int]], targets: list[int]) -> int:
 
         if idx == len(free_cols):
             total = sum_so_far
-            for _pivot_col, base, coeffs in pivot_exprs:
-                value = base
-                for free_idx, coeff in coeffs:
-                    value = value - coeff * Frac.from_int(free_vals[free_idx])
-                if not value.is_integer():
+            for base_num, den, coeffs in pivot_exprs:
+                value_num = base_num
+                for free_idx, coeff_num in coeffs:
+                    value_num -= coeff_num * free_vals[free_idx]
+                if value_num < 0:
                     return
-                int_value = value.to_int()
-                if int_value < 0:
+                if value_num % den != 0:
                     return
+                int_value = value_num // den
                 total += int_value
                 if total >= best:
                     return

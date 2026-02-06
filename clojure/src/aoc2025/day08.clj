@@ -1,6 +1,7 @@
 (ns aoc2025.day08
   (:require [clojure.string :as str]
-            [clojure.java.io :as io]))
+            [clojure.java.io :as io])
+  (:import [java.util Arrays]))
 
 (defn parse-input [s]
   (->> (str/split-lines s)
@@ -14,85 +15,138 @@
 
 (defn sq [x] (* x x))
 
-(defn dist2 [[x1 y1 z1] [x2 y2 z2]]
-  (+ (sq (- x1 x2)) (sq (- y1 y2)) (sq (- z1 z2))))
+(defn dist2-xyz [x1 y1 z1 x2 y2 z2]
+  (let [dx (- x1 x2)
+        dy (- y1 y2)
+        dz (- z1 z2)]
+    (+ (sq dx) (sq dy) (sq dz))))
 
-(defn all-edges [pts]
+(defn bit-length ^long [^long x]
+  (if (zero? x) 1 (- 64 (Long/numberOfLeadingZeros x))))
+
+(defn precompute [pts]
   (let [n (count pts)
-        edges (transient [])]
-    (doseq [i (range n)
-            j (range (inc i) n)]
-      (conj! edges [(dist2 (pts i) (pts j)) i j]))
-    (->> edges persistent!
-         (sort-by first)
-         vec)))
+        index-bits (bit-length (long (max 1 (dec n))))
+        index-mask (dec (bit-shift-left 1 index-bits))
+        pair-shift (* 2 index-bits)
+        xs (long-array n)
+        ys (long-array n)
+        zs (long-array n)
+        edges (long-array (quot (* n (dec n)) 2))]
+    (dotimes [i n]
+      (let [[x y z] (pts i)]
+        (aset-long xs i x)
+        (aset-long ys i y)
+        (aset-long zs i z)))
+    (loop [i 0 edge-idx 0]
+      (if (< i (dec n))
+        (let [x1 (aget xs i)
+              y1 (aget ys i)
+              z1 (aget zs i)
+              edge-idx' (loop [j (inc i) edge-idx edge-idx]
+                          (if (< j n)
+                            (let [dist2 (dist2-xyz x1 y1 z1 (aget xs j) (aget ys j) (aget zs j))
+                                  packed (bit-or (bit-shift-left dist2 pair-shift)
+                                                 (bit-shift-left i index-bits)
+                                                 j)]
+                              (aset-long edges edge-idx packed)
+                              (recur (inc j) (inc edge-idx)))
+                            edge-idx))]
+          (recur (inc i) edge-idx'))
+        (do
+          (Arrays/sort edges)
+          {:n n
+           :xs xs
+           :index-bits index-bits
+           :index-mask index-mask
+           :edges edges})))))
 
 (defn make-dsu [n]
-  {:parent (int-array (range n))
-   :size (int-array (repeat n 1))})
+  (let [parent (int-array n)
+        size (int-array n)]
+    (dotimes [i n]
+      (aset-int parent i i)
+      (aset-int size i 1))
+    {:parent parent :size size}))
 
-(defn find-root [^ints parent x]
-  (loop [x x path []]
+(defn find-root ^long [^ints parent x]
+  (loop [x x]
     (let [p (aget parent x)]
       (if (= p x)
-        (do
-          (doseq [node path]
-            (aset parent node x))
-          x)
-        (recur p (conj path x))))))
+        x
+        (let [gp (aget parent p)]
+          (aset-int parent x gp)
+          (recur p))))))
 
-(defn union! [{:keys [^ints parent ^ints size]} a b]
+(defn union! [^ints parent ^ints size a b]
   (let [ra (find-root parent a)
         rb (find-root parent b)]
-    (when (not= ra rb)
-      (if (< (aget size ra) (aget size rb))
-        (do
-          (aset parent ra rb)
-          (aset size rb (+ (aget size rb) (aget size ra))))
-        (do
-          (aset parent rb ra)
-          (aset size ra (+ (aget size ra) (aget size rb))))))
-    [ra rb]))
+    (if (= ra rb)
+      false
+      (do
+        (if (< (aget size ra) (aget size rb))
+          (do
+            (aset-int parent ra rb)
+            (aset-int size rb (+ (aget size rb) (aget size ra))))
+          (do
+            (aset-int parent rb ra)
+            (aset-int size ra (+ (aget size ra) (aget size rb)))))
+        true))))
 
-(defn component-sizes [{:keys [^ints parent ^ints size]}]
-  (let [n (alength parent)]
-    (->> (range n)
-         (map (fn [i]
-                (when (= i (find-root parent i))
-                  (aget size i))))
-         (remove nil?)
-         vec)))
+(defn top3-product [^ints parent ^ints size n]
+  (loop [i 0 a 0 b 0 c 0]
+    (if (= i n)
+      (* (long (max a 1)) (long (max b 1)) (long (max c 1)))
+      (if (= i (find-root parent i))
+        (let [s (aget size i)]
+          (cond
+            (>= s a) (recur (inc i) s a b)
+            (>= s b) (recur (inc i) a s b)
+            (> s c) (recur (inc i) a b s)
+            :else (recur (inc i) a b c)))
+        (recur (inc i) a b c)))))
+
+(defn part1-data
+  ([data] (part1-data data 1000))
+  ([{:keys [n index-bits index-mask edges]} k]
+   (let [{:keys [parent size]} (make-dsu n)
+         edge-count (alength ^longs edges)
+         limit (min edge-count k)]
+     (loop [i 0]
+       (if (= i limit)
+         (top3-product parent size n)
+         (let [packed (aget ^longs edges i)
+               u (bit-and (unsigned-bit-shift-right packed index-bits) index-mask)
+               v (bit-and packed index-mask)]
+           (union! parent size u v)
+           (recur (inc i))))))))
+
+(defn part2-data [{:keys [n xs index-bits index-mask edges]}]
+  (let [{:keys [parent size]} (make-dsu n)
+        edge-count (alength ^longs edges)]
+    (loop [i 0 comps n]
+      (if (= i edge-count)
+        0
+        (let [packed (aget ^longs edges i)
+              u (bit-and (unsigned-bit-shift-right packed index-bits) index-mask)
+              v (bit-and packed index-mask)]
+          (if (union! parent size u v)
+            (if (= comps 2)
+              (* (aget ^longs xs u) (aget ^longs xs v))
+              (recur (inc i) (dec comps)))
+            (recur (inc i) comps)))))))
 
 (defn part1
   ([pts] (part1 pts 1000))
   ([pts k]
-   (let [edges (all-edges pts)
-         dsu (make-dsu (count pts))]
-    (loop [i 0 left k]
-      (if (or (zero? left) (= i (count edges)))
-        (let [sizes (sort > (component-sizes dsu))]
-          (reduce * 1 (take 3 sizes)))
-        (let [[_ u v] (edges i)]
-          (union! dsu u v)
-          (recur (inc i) (dec left))))))))
+   (part1-data (precompute pts) k)))
 
 (defn part2 [pts]
-  (let [edges (all-edges pts)
-        n (count pts)
-        dsu (make-dsu n)]
-    (loop [i 0 comps n last-edge nil]
-      (if (or (= comps 1) (= i (count edges)))
-        (let [[_ u v] last-edge
-              [x1 _ _] (pts u)
-              [x2 _ _] (pts v)]
-          (* x1 x2))
-        (let [[_ u v :as e] (edges i)
-              [ru rv] (union! dsu u v)
-              comps' (if (= ru rv) comps (dec comps))]
-          (recur (inc i) comps' e))))))
+  (part2-data (precompute pts)))
 
 (defn -main [& args]
   (let [path (or (first args) "../resources/day8-input.txt")
-        pts (parse-input (slurp (io/file path)))]
-    (println "Part 1:" (part1 pts))
-    (println "Part 2:" (part2 pts))))
+        pts (parse-input (slurp (io/file path)))
+        data (precompute pts)]
+    (println "Part 1:" (part1-data data))
+    (println "Part 2:" (part2-data data))))

@@ -13,10 +13,12 @@ module Aoc2025
         end
 
         def find(x)
-          if @parent[x] != x
-            @parent[x] = find(@parent[x])
+          parent = @parent
+          while parent[x] != x
+            parent[x] = parent[parent[x]]
+            x = parent[x]
           end
-          @parent[x]
+          x
         end
 
         def union(a, b)
@@ -37,44 +39,72 @@ module Aoc2025
       module_function
 
       def parse_points(input)
-        input.each_line.filter_map do |line|
+        input.each_line.each_with_object([]) do |line, points|
           text = line.strip
           next if text.empty?
 
           x, y, z = text.split(",").map(&:to_i)
-          [x, y, z]
+          points << [x, y, z]
         end
       end
 
       def build_edges(points)
-        edges = []
+        n = points.length
+        index_bits = [1, (n - 1).bit_length].max
+        index_mask = (1 << index_bits) - 1
+        pair_shift = index_bits * 2
+        edges = Array.new(n * (n - 1) / 2)
+        edge_idx = 0
         i = 0
-        while i < points.length
+        while i < n - 1
+          x1, y1, z1 = points[i]
           j = i + 1
-          while j < points.length
-            dx = points[i][0] - points[j][0]
-            dy = points[i][1] - points[j][1]
-            dz = points[i][2] - points[j][2]
+          while j < n
+            x2, y2, z2 = points[j]
+            dx = x1 - x2
+            dy = y1 - y2
+            dz = z1 - z2
             dist2 = (dx * dx) + (dy * dy) + (dz * dz)
-            edges << [dist2, i, j]
+            edges[edge_idx] = (dist2 << pair_shift) | (i << index_bits) | j
+            edge_idx += 1
             j += 1
           end
           i += 1
         end
-        edges.sort_by { |dist2, a, b| [dist2, a, b] }
+        edges.sort!
+        [edges, index_bits, index_mask]
+      end
+
+      def precompute(input)
+        @precompute_cache ||= {}
+        cached = @precompute_cache[input]
+        return cached if cached
+
+        points = parse_points(input)
+        x_coords = points.map { |point| point[0] }
+        edges, index_bits, index_mask = build_edges(points)
+        entry = [x_coords, edges, index_bits, index_mask]
+        @precompute_cache.clear if @precompute_cache.length >= 8
+        @precompute_cache[input] = entry
+        entry
       end
 
       def solve_part1_with_limit(input, limit)
-        points = parse_points(input)
-        edges = build_edges(points)
-        dsu = Dsu.new(points.length)
+        x_coords, edges, index_bits, index_mask = precompute(input)
+        dsu = Dsu.new(x_coords.length)
 
-        edges.first(limit).each do |_dist2, a, b|
+        max_i = [limit, edges.length].min
+        i = 0
+        while i < max_i
+          edge = edges[i]
+          a = (edge >> index_bits) & index_mask
+          b = edge & index_mask
           dsu.union(a, b)
+          i += 1
         end
 
         sizes = []
-        points.length.times do |i|
+        x_coords.length.times do |i|
           sizes << dsu.size[i] if dsu.find(i) == i
         end
         sizes.sort!.reverse!
@@ -86,13 +116,14 @@ module Aoc2025
       end
 
       def solve_part2(input)
-        points = parse_points(input)
-        edges = build_edges(points)
-        dsu = Dsu.new(points.length)
+        x_coords, edges, index_bits, index_mask = precompute(input)
+        dsu = Dsu.new(x_coords.length)
 
-        edges.each do |_dist2, a, b|
+        edges.each do |edge|
+          a = (edge >> index_bits) & index_mask
+          b = edge & index_mask
           if dsu.union(a, b) && dsu.components == 1
-            return points[a][0] * points[b][0]
+            return x_coords[a] * x_coords[b]
           end
         end
 

@@ -11,18 +11,26 @@
                  [(Long/parseLong a) (Long/parseLong b)])))))
 
 (defn max-area [pts]
-  (let [n (count pts)]
+  (let [n (count pts)
+        xs (long-array n)
+        ys (long-array n)]
+    (dotimes [i n]
+      (let [[x y] (pts i)]
+        (aset-long xs i x)
+        (aset-long ys i y)))
     (loop [i 0 best 0]
       (if (= i n)
         best
-        (let [[x1 y1] (pts i)]
+        (let [x1 (aget xs i)
+              y1 (aget ys i)]
           (let [best'
                 (loop [j (inc i) best best]
                   (if (= j n)
                     best
-                    (let [[x2 y2] (pts j)
-                          area (* (inc (long (Math/abs (- x2 x1))))
-                                  (inc (long (Math/abs (- y2 y1)))))]
+                    (let [x2 (aget xs j)
+                          y2 (aget ys j)
+                          area (* (inc (Math/abs (- x2 x1)))
+                                  (inc (Math/abs (- y2 y1))))]
                       (recur (inc j) (max best area)))))]
             (recur (inc i) best')))))))
 
@@ -137,6 +145,17 @@
         d (+ xlo (* ylo stride))]
     (unchecked-subtract
      (unchecked-subtract
+     (unchecked-add (aget pref a) (aget pref d))
+      (aget pref b))
+     (aget pref c))))
+
+(defn rect-outside-idx [^longs pref stride xlo xhi ylo yhi]
+  (let [a (+ (inc xhi) (* (inc yhi) stride))
+        b (+ (inc xhi) (* ylo stride))
+        c (+ xlo (* (inc yhi) stride))
+        d (+ xlo (* ylo stride))]
+    (unchecked-subtract
+     (unchecked-subtract
       (unchecked-add (aget pref a) (aget pref d))
       (aget pref b))
      (aget pref c))))
@@ -155,21 +174,41 @@
         verticals (vertical-edges pts)
         horizontals (horizontal-edges pts)
         {:keys [pref stride]} (build-prefix x-segs x-lens y-segs y-lens verticals horizontals)
-        n (count pts)]
+        n (count pts)
+        px (long-array n)
+        py (long-array n)
+        pxi (int-array n)
+        pyi (int-array n)]
+    (dotimes [i n]
+      (let [[x y] (pts i)]
+        (aset-long px i x)
+        (aset-long py i y)
+        (aset-int pxi i (x-idx x))
+        (aset-int pyi i (y-idx y))))
     (loop [i 0 best 0]
       (if (= i n)
         best
-        (let [[x1 y1] (pts i)]
+        (let [x1 (aget px i)
+              y1 (aget py i)
+              x1i (aget pxi i)
+              y1i (aget pyi i)]
           (let [best'
                 (loop [j (inc i) best best]
                   (if (= j n)
                     best
-                    (let [[x2 y2] (pts j)
-                          area (* (inc (long (Math/abs (- x2 x1))))
-                                  (inc (long (Math/abs (- y2 y1)))))]
+                    (let [x2 (aget px j)
+                          y2 (aget py j)
+                          x2i (aget pxi j)
+                          y2i (aget pyi j)
+                          area (* (inc (Math/abs (- x2 x1)))
+                                  (inc (Math/abs (- y2 y1))))]
                       (if (<= area best)
                         (recur (inc j) best)
-                        (let [outside (rect-outside pref stride x-idx y-idx x1 x2 y1 y2)]
+                        (let [xlo (min x1i x2i)
+                              xhi (max x1i x2i)
+                              ylo (min y1i y2i)
+                              yhi (max y1i y2i)
+                              outside (rect-outside-idx pref stride xlo xhi ylo yhi)]
                           (recur (inc j) (if (zero? outside) (max best area) best)))))))]
             (recur (inc i) best')))))))
 

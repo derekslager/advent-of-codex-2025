@@ -6,9 +6,9 @@ module Aoc2025
       module_function
 
       def best_number(line, k)
-        digits = line.strip.each_char.filter_map do |char|
+        digits = line.strip.each_char.each_with_object([]) do |char, values|
           value = char.ord - 48
-          value if value.between?(0, 9)
+          values << value if value.between?(0, 9)
         end
         return 0 if digits.empty?
 

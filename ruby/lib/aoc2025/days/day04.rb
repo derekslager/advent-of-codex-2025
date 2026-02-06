@@ -17,11 +17,11 @@ module Aoc2025
       module_function
 
       def parse_grid(input)
-        input.each_line.filter_map do |line|
+        input.each_line.each_with_object([]) do |line, grid|
           text = line.strip
           next if text.empty?
 
-          text.each_char.map { |ch| ch == "@" }
+          grid << text.each_char.map { |ch| ch == "@" }
         end
       end
 

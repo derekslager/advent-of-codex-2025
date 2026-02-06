@@ -6,13 +6,13 @@ module Aoc2025
       module_function
 
       def parse(input)
-        input.each_line.filter_map do |line|
+        input.each_line.each_with_object([]) do |line, moves|
           text = line.strip
           next if text.empty?
 
           direction = text[0]
           distance = text[1..].to_i
-          [direction, distance]
+          moves << [direction, distance]
         end
       end
 
